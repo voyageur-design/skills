@@ -35,10 +35,12 @@ Two Postgres options worth setting early: `schemaName` keeps Payload's tables in
 
 ## Modeling consequences
 
-- **Every block type is a table, twice.** Ten block types on a versioned collection is twenty tables read per document. Share block configs instead of near-duplicates, and consider `blocksAsJSON` on the Postgres adapter when you never query inside blocks.
-- **Versions are on by default.** Each new collection or global gets its `_v` tables. Set `versions: false` for records with no edit history worth keeping (join records, logs, auth collections), and `versions: { drafts: true }` for anything editors publish.
+- **Every block type is a table, twice.** Ten block types on a versioned collection is twenty tables read per document. Share block configs instead of near-duplicates, and consider `blocksAsJSON` on the SQL adapters (Postgres and SQLite) when you never query inside blocks.
+- **Versions are on by default, and `readVersions` inherits `read`.** Each new collection or global gets its `_v` tables, and public `read` rules expose revision history unless gated. Set `versions: false` for records with no edit history worth keeping (join records, logs, auth collections), `versions: { drafts: true }` for anything editors publish, and lock down `readVersions` per collection or globally via `baseAccess`.
+- **Don't name a `select` field `status` on a Postgres collection with drafts.** Drafts add `_status`, which claims Postgres enum `enum_<collection>_status`. Name domain state fields semantically (`orderState`, `workflowState`) or set a custom `enumName`.
 - **Localisation multiplies storage.** Localise only fields whose words change per locale; a whole localised `blocks` field copies every block per locale.
-- **`unique` inside arrays and blocks is collection-wide.** It's an index on the nested path across all documents, not "unique within this document".
+- **`unique` inside arrays and blocks is collection-wide.** It's an index on the nested path across all documents, not "unique within this document". For uniqueness scoped to a parent (such as a lesson slug within a course), use a collection compound index (`indexes: [{ fields: ["course", "slug"], unique: true }]`).
+- **Switching from single-collection to polymorphic relationships changes storage.** Single relationships live as a foreign-key column (`author_id`), while polymorphic ones live in `<collection>_rels`. If a field is likely to accept multiple collections soon, starting with a 1-element array (`relationTo: ["articles"]`) avoids a data migration later.
 - **Rich text hides data from SQL.** Anything you'll filter, sort, count or protect with a foreign key needs a real field.
 
 ## Changing a model safely
@@ -60,4 +62,4 @@ For a column drop, ship the code that stops reading it first and drop it a relea
 
 ## Reaching below Payload
 
-The Postgres adapter exposes Drizzle: `payload.db.drizzle`, plus `payload.db.tables`, `payload.db.relations` and `payload.db.enums`. `beforeSchemaInit` and `afterSchemaInit` hooks can add tables, columns, indexes or change foreign-key behaviour (for example `onDelete: "restrict"` on a taxonomy key, so a term in use can't be deleted). Prefer modeling in the Payload config; drop to Drizzle for constraints Payload can't express.
+The Postgres adapter exposes Drizzle: `payload.db.drizzle`, plus `payload.db.tables`, `payload.db.relations` and `payload.db.enums`. Use `beforeSchemaInit` to modify Payload's generated table definitions (for example setting `onDelete: "restrict"` on a foreign key in `adapter.rawTables` so a taxonomy term in use can't be deleted) and `afterSchemaInit` to extend built tables with composite indexes, generated columns or custom Drizzle tables. Prefer modeling in the Payload config; drop to Drizzle for constraints Payload can't express.

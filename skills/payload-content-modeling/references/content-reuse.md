@@ -39,7 +39,7 @@ export const testimonialBlock: Block = {
 
 Extract fields that several collections share into a function or constant, and spread or call it.
 
-**Use for:** SEO metadata, links, slugs, dates, legacy-import bookkeeping.
+**Use for:** SEO metadata, links, slugs, dates, audit or import metadata.
 
 ```ts
 // A factory, so each caller can set its own name, label or default
@@ -60,7 +60,7 @@ export const Pages: CollectionConfig = {
 };
 ```
 
-A shared field set copies the _shape_, not the content: each record still holds its own values. Keep them together in one folder (for example `src/fields/`). Many fields already have plugin or native forms (`@payloadcms/plugin-seo`, the `slug` field type); reach for those before writing your own.
+A shared field set copies the _shape_, not the content: each record still holds its own values. Keep them together in one folder (for example `src/fields/`), and annotate extracted field/block constants with their Payload type (`Field`, `GroupField`, `Block`, or `satisfies`) so string literals like `type: "text"` don't widen to `string`. Many fields already have plugin or native forms (`@payloadcms/plugin-seo`, the native `slug` field `{ name: "slug", type: "slug", useAsSlug: "title" }`); reach for those before writing your own. Note that native `slug` enforces collection-wide uniqueness—when a slug only needs to be unique within a parent (like a lesson within a course), use a `text` field with a `beforeValidate` hook and a compound unique index (`indexes`).
 
 ## Pattern 3: shared blocks
 
@@ -69,11 +69,11 @@ A block used in several fields is defined once. Two ways in Payload 4:
 - **Import the config** (`blocks: [heroBlock]`). Each field gets its own copy, so it can be extended per field, and its access control sees the parent document.
 - **Reference by slug**: define it in the root config's `blocks` array and list the slug (`blocks: ["hero"]`, or `BlocksFeature({ blocks: ["hero"] })` in Lexical). Smaller config and client bundle; the block is identical everywhere, and its access control runs once without the parent's data.
 
-See `blocks.md`.
+See [blocks.md](blocks.md).
 
 ## Pattern 4: taxonomy references
 
-Centralise classification so every content type tags against the same terms. See `taxonomy-classification.md`.
+Centralise classification so every content type tags against the same terms. See [taxonomy-classification.md](taxonomy-classification.md).
 
 ## Pattern 5: fragments
 

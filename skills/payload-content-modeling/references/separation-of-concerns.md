@@ -79,5 +79,5 @@ Payload-specific points:
 
 - **Block slugs are stored data.** A block's `slug` is saved on every instance as `blockType` and names its database table, so a presentational slug is expensive to fix later. Name blocks for their role (`callout`, `quote`, `eventCard`), not their look.
 - **Labels can be friendly; names stay semantic.** `label` and `admin.description` are for editors and can mention how something appears ("Run wider than the text column"); `name` is the API contract.
-- **Preview look in the admin, not in the data.** If editors need to see roughly how a block renders, give it an `admin.components.Block` preview or `admin.images` thumbnail (see `admin-ui.md`) instead of adding style fields.
+- **Preview look in the admin, not in the data.** If editors need to see roughly how a block renders, give it an `admin.components.Block` preview or `admin.images` thumbnail (see [admin-ui.md](admin-ui.md)) instead of adding style fields.
 - **Per-channel copy is content.** When email needs a shorter headline than the web, add a purposeful optional field (`shortTitle`, `summary`) with a fallback, not a `mobileTitle`.

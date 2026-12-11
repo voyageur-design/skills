@@ -2,6 +2,8 @@
 
 Payload's rich text is Lexical. It stores a document as a JSON tree of nodes (paragraphs, headings, lists, links), and `BlocksFeature` lets editors drop structured blocks into that tree. It's the structured answer to "a body of prose with things in it".
 
+Contents: [Rich text or a blocks field?](#rich-text-or-a-blocks-field) · [Keeping prose structured](#keeping-prose-structured) · [Payload implementation](#payload-implementation) · [What gets stored](#what-gets-stored) · [Rendering](#rendering)
+
 ## Rich text or a blocks field?
 
 | Use Lexical rich text with blocks when                     | Use a `blocks` field when                                  |
@@ -31,15 +33,16 @@ import {
   RelationshipFeature,
 } from "@payloadcms/richtext-lexical";
 
-// Filter out any default feature you configure again below: v4 throws when two
-// features register the same node.
+// Filter out default features you want to drop (like `blockquote` or `upload`)
+// or replace explicitly. Features with the same `key` deduplicate (last wins),
+// while two different features registering the same Lexical node type throw.
 const REPLACED = new Set(["blockquote", "upload", "relationship", "link"]);
 
 export const bodyEditor = lexicalEditor({
   features: ({ defaultFeatures }) => [
     ...defaultFeatures.filter((feature) => !REPLACED.has(feature.key)),
     LinkFeature({ enabledCollections: ["articles", "pages"] }),
-    RelationshipFeature({ enabledCollections: ["people", "programs"], maxDepth: 1 }),
+    RelationshipFeature({ enabledCollections: ["people", "products"], maxDepth: 1 }),
     BlocksFeature({
       blocks: [figureBlock, quoteBlock, calloutBlock, "embed"], // configs or config-level slugs
       inlineBlocks: [mentionBlock],
@@ -51,7 +54,7 @@ export const bodyEditor = lexicalEditor({
 { name: "body", type: "richText", editor: bodyEditor }
 ```
 
-A single `editor` on the root config sets the default for every `richText` field; give a field its own `editor` only when it needs a different feature set. Lexical blocks are ordinary `Block` configs, so everything in `blocks.md` (naming, `admin.images`, `admin.components.Block`, config-level references) applies.
+A single `editor` on the root config sets the default for every `richText` field; give a field its own `editor` only when it needs a different feature set. Lexical blocks are ordinary `Block` configs, so everything in [blocks.md](blocks.md) (naming, `admin.images`, `admin.components.Block`, config-level references) applies.
 
 ### What gets stored
 
@@ -85,6 +88,18 @@ Consequences for the model:
 Render on the frontend with JSX converters from `@payloadcms/richtext-lexical/react`: spread `defaultConverters` and add one entry per block slug under `blocks` and `inlineBlocks`. Payload has no default for custom blocks.
 
 ```tsx
+import type {
+  DefaultNodeTypes,
+  SerializedBlockNode,
+  SerializedInlineBlockNode,
+} from "@payloadcms/richtext-lexical";
+import { type JSXConvertersFunction, RichText } from "@payloadcms/richtext-lexical/react";
+
+type NodeTypes =
+  | DefaultNodeTypes
+  | SerializedBlockNode<Callout>
+  | SerializedInlineBlockNode<Mention>;
+
 const converters: JSXConvertersFunction<NodeTypes> = ({ defaultConverters }) => ({
   ...defaultConverters,
   blocks: {
@@ -98,6 +113,6 @@ const converters: JSXConvertersFunction<NodeTypes> = ({ defaultConverters }) => 
 <RichText converters={converters} data={doc.body} />;
 ```
 
-For non-React channels there are HTML, Markdown and plain-text converters; v4 removed the legacy HTML converters. Lexical **views** (`rich-text/views` in the docs) let the admin and the frontend share one node map, and editors switch between named views above the field. Reach for them when the admin should show a near-real render.
+For non-React channels, use `convertLexicalToHTML` (`@payloadcms/richtext-lexical/html` or `/html-async`), `convertLexicalToPlaintext` (`@payloadcms/richtext-lexical/plaintext`) or `convertLexicalToMarkdown` (`@payloadcms/richtext-lexical`); v4 removed the legacy HTML converters. Lexical **views** (`views` on `lexicalEditor`) let the admin and frontend share one node/block map, and let editors switch between named views above the field. Reach for them when the admin should show a near-real render.
 
 If another channel (email, a native app) walks the stored tree itself, every new block needs handling there too. Validating each node against the generated types keeps that code honest.

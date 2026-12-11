@@ -2,6 +2,8 @@
 
 Taxonomies drive filtering, navigation and related content. Well-designed ones scale; badly designed ones become a maintenance burden.
 
+Contents: [Kinds of classification](#kinds-of-classification) · [Design principles](#design-principles) · [Select or collection?](#select-or-collection) · [Payload implementation](#payload-implementation) · [Querying taxonomies](#querying-taxonomies) · [Common mistakes](#common-mistakes)
+
 ## Kinds of classification
 
 ### Flat
@@ -47,12 +49,12 @@ export const Tags: CollectionConfig = {
   ],
 };
 
-// Hierarchical, with v4's native hierarchy: adds a `parent` relationship,
-// circular-reference checks, and computed `_h_slugPath` / `_h_titlePath`
+// Hierarchical, with v4's native hierarchy: adds a self-referential `parent`
+// relationship, circular-reference checks, and virtual `_h_slugPath` / `_h_titlePath`
 export const Categories: CollectionConfig = {
   slug: "categories",
   admin: { useAsTitle: "title" },
-  hierarchy: { parentFieldName: "parent" },
+  hierarchy: { parentFieldName: "parent", slugField: "slug" },
   fields: [
     { name: "title", type: "text", required: true },
     { name: "slug", type: "slug", useAsSlug: "title" },
@@ -61,13 +63,28 @@ export const Categories: CollectionConfig = {
   ],
 };
 
+// Presets: `folders: true` (single parent, header picker) and `tags: true` (hasMany)
+export const Folders: CollectionConfig = {
+  slug: "folders",
+  folders: true,
+  admin: { useAsTitle: "name" },
+  fields: [{ name: "name", type: "text", required: true }],
+};
+// Link other collections to a folder or tag preset with `createFolderField({ relationTo: "folders" })`
+// and `createTagField({ relationTo: "tags" })` from `payload`.
+
 // Faceted: one relationship (or select) per independent dimension
 { name: "colour", type: "relationship", relationTo: "colours" }
 { name: "size", type: "relationship", relationTo: "sizes" }
 { name: "material", type: "relationship", relationTo: "materials" }
 ```
 
-`hierarchy` paths are computed on read, only when asked for (a context flag, a query parameter, or selecting the path fields), and moving a parent doesn't rewrite its descendants. `relationTo` can be an array for polymorphic parents (folders containing pages). `@payloadcms/plugin-nested-docs` is the older alternative that stores breadcrumbs; if a project already uses it, check which one a collection uses before adding the other.
+Key `hierarchy` behaviour in Payload 4:
+
+- **Self-referential only.** Documents nest under parents in the same collection. Other collections link into the hierarchy via relationship fields (or `createFolderField` / `createTagField`), and `collectionSpecific: true` scopes which collections an item accepts.
+- **Paths are virtual and opt-in.** `_h_slugPath` and `_h_titlePath` compute on read only when requested via `context: { computeHierarchyPaths: true }`, `?computeHierarchyPaths=true`, or selecting the path field in `select`. Set `slugField` when the collection has a dedicated slug field; otherwise `_h_slugPath` slugifies the title. Moving a parent requires no descendant rewrites.
+- **Deleting a parent cascade-deletes its descendants.** Payload registers a `beforeDelete` hook that removes child hierarchy docs automatically; add a guard hook if non-empty branches should reject deletes.
+- **`@payloadcms/plugin-nested-docs`** is the alternative that **stores** `breadcrumbs` on every doc and updates children on move—useful when full URL paths (`/electronics/phones/smartphones`) must be persisted and queried in SQL. Check which approach a project already uses before adding the other.
 
 ## Querying taxonomies
 
